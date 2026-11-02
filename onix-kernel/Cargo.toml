@@ -1,0 +1,15 @@
+[package]
+name = "onix-kernel"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernel-display = { workspace = true }
+kernel-screen = { workspace = true }
+kernel-privilege = { workspace = true }
+kernel-util = { workspace = true }
+kernel-font = { workspace = true }
+limine-boot = { workspace = true }
+driver-fbuf = { workspace = true }
+driver-uart16550 = { workspace = true }
+x86_64 = { workspace = true }

@@ -1,0 +1,9 @@
+[package]
+name = "limine"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+limine-protocol = { package = "limine", version = "0.6.5" }
+kernel-display = { workspace = true }
+kernel-util = { workspace = true }

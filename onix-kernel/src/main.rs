@@ -1,0 +1,110 @@
+#![no_std]
+#![no_main]
+
+use core::{fmt::Write, num::NonZeroU16, panic::PanicInfo};
+
+use driver_fbuf::Framebuffer;
+use driver_uart16550::{
+    Uart16550,
+    line::{DataBits, LineConfig, ParityType, StopBits},
+};
+use kernel_display::DisplayDevice;
+use kernel_font::onft::v1::OnftFont as OnftV1;
+use kernel_privilege::{KernelPrivilege, ParentPrivilege, with_kernel_privilege};
+use kernel_screen::text::{ScrollableTextScreen, TextScreen, basic::BasicTextScreen};
+use kernel_util::{color::Color, geometry::GridPosition};
+use limine_boot::device::framebuffer::LimineFramebufferResp;
+use x86_64::io::register::PortReg;
+
+static DEFAULT_FONT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../assets/fonts/default.onft"
+));
+
+#[unsafe(no_mangle)]
+extern "C" fn _start() -> ! {
+    // SAFETY: 커널 초기화는 커널 권한을 가지고 진행된다.
+    unsafe { with_kernel_privilege(kmain) }
+}
+
+fn kmain(privilege: KernelPrivilege) -> ! {
+    let response =
+        LimineFramebufferResp::from_request().expect("failed to receive bootloader response");
+
+    let fbuf = response
+        .into_iter()
+        .find_map(|info| Framebuffer::new(info).ok())
+        .expect("system should have at least one framebuffer device");
+
+    let font =
+        OnftV1::parse(DEFAULT_FONT).expect("default font should be valid ONFT v1 font binary");
+
+    let mut screen = BasicTextScreen::new(fbuf, font);
+
+    for i in 0..10 {
+        print_str(&mut screen, i, "Hello World!");
+    }
+
+    screen.scroll(3, Color::BLUE);
+
+    halt(&privilege)
+}
+
+fn print_str<T>(screen: &mut BasicTextScreen<T>, row: usize, text: &str)
+where
+    T: DisplayDevice<DeviceError = !>,
+{
+    assert!(screen.size().cols >= text.chars().count());
+
+    for (index, ch) in text.chars().enumerate() {
+        let position = GridPosition::new(index, row);
+
+        screen
+            .put_char(position, ch, Color::WHITE, Color::BLACK)
+            .unwrap();
+    }
+}
+
+#[panic_handler]
+fn _panic(info: &PanicInfo<'_>) -> ! {
+    // SAFETY: 커널 패닉은 커널 권한을 가지고 처리된다(고 가정한다).
+    unsafe { with_kernel_privilege(|privilege| crate::panic(info, privilege)) }
+}
+
+fn panic(info: &PanicInfo<'_>, privilege: KernelPrivilege) -> ! {
+    let port_priv = privilege.lower();
+
+    let com1_ports = [
+        PortReg::<u8>::new(0x3F8),
+        PortReg::<u8>::new(0x3F9),
+        PortReg::<u8>::new(0x3FA),
+        PortReg::<u8>::new(0x3FB),
+        PortReg::<u8>::new(0x3FC),
+        PortReg::<u8>::new(0x3FD),
+        PortReg::<u8>::new(0x3FE),
+        PortReg::<u8>::new(0x3FF),
+    ];
+
+    let config = LineConfig::new(
+        DataBits::Eight,
+        StopBits::One,
+        ParityType::None,
+        const { NonZeroU16::new(1).unwrap() },
+    );
+
+    let mut uart = unsafe { Uart16550::new(com1_ports, config, &port_priv) };
+
+    let _ = writeln!(uart.writer(&port_priv), "KERNEL PANIC: {}", info.message());
+
+    halt(&privilege)
+}
+
+/// 이 명령을 실행시키고 있는 CPU의 논리 코어가 정지 상태로 진입합니다.
+///
+/// 인터럽트 등의 이유로 정지 상태에서 빠져나오더라도 이후 다시 정지 상태로 돌아오며, 반환하지 않으므로 이 뒤의 코드는 실행되지 않습니다.
+fn halt(_privilege: &KernelPrivilege) -> ! {
+    loop {
+        // SAFETY: 함수의 동작 규칙에 따라 이 시점에서의 hlt 실행은 적절하다.
+        unsafe { core::arch::asm!("hlt") }
+    }
+}

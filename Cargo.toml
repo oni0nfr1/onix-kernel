@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = [
+    "arch/x86_64",
+    "boot/limine",
+    "core/display",
+    "core/font",
+    "core/io",
+    "core/privilege",
+    "core/screen",
+    "core/util",
+    "drivers/framebuffer",
+    "drivers/uart16550",
+    "onix-kernel",
+    "xtasks/limine-setup",
+    "xtasks/mkimg",
+]
+
+[workspace.dependencies]
+limine-boot = { package = "limine", path = "boot/limine" }
+kernel-display = { package = "display", path = "core/display" }
+kernel-font = { package = "font", path = "core/font" }
+kernel-io = { package = "io", path = "core/io" }
+kernel-privilege = { package = "privilege", path = "core/privilege" }
+kernel-screen = { package = "screen", path = "core/screen" }
+kernel-util = { package = "util", path = "core/util" }
+driver-fbuf = { package = "framebuffer", path = "drivers/framebuffer" }
+driver-uart16550 = { package = "uart16550", path = "drivers/uart16550" }
+x86_64 = { package = "x86_64", path = "arch/x86_64" }

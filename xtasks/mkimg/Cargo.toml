@@ -1,0 +1,12 @@
+[package]
+name = "mkimg"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.104"
+clap = { version = "4.6.6", features = ["derive"] }
+hadris-block = "2.4.0"
+hadris-part = { version = "2.4.0", features = ["crc"] }
+uuid = { version = "1.26.1", features = ["v4"] }
+limine-setup = { path = "../limine-setup" }

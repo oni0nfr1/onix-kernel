@@ -1,0 +1,8 @@
+[package]
+name = "framebuffer"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+kernel-display = { workspace = true }
+kernel-util = { workspace = true }
