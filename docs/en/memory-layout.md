@@ -29,8 +29,10 @@ The kernel divides this space into three main regions:
       each context switch.
 2. Direct Map region
     - [128 ~ 192TiB), corresponding to Q3.
-    - Subtracting 64 * 2^40 from a Direct Map memory address gives the physical
-      memory address.
+    - A physical address is mapped at virtual address
+      `0xffff800000000000 + physical address`. Subtracting
+      `0xffff800000000000` from a Direct Map virtual address gives the physical
+      address.
 3. General kernel region
     - [192 ~ 256TiB), corresponding to Q4.
     - Reservations for specific uses, such as the kernel heap, MMIO, kernel
