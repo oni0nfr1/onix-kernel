@@ -6,6 +6,7 @@ members = [
     "core/display",
     "core/font",
     "core/io",
+    "core/memory",
     "core/privilege",
     "core/screen",
     "core/util",
@@ -21,6 +22,7 @@ limine-boot = { package = "limine", path = "boot/limine" }
 kernel-display = { package = "display", path = "core/display" }
 kernel-font = { package = "font", path = "core/font" }
 kernel-io = { package = "io", path = "core/io" }
+kernel-memory = { package = "memory", path = "core/memory" }
 kernel-privilege = { package = "privilege", path = "core/privilege" }
 kernel-screen = { package = "screen", path = "core/screen" }
 kernel-util = { package = "util", path = "core/util" }

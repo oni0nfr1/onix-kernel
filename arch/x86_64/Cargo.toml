@@ -5,4 +5,5 @@ edition = "2024"
 
 [dependencies]
 kernel-io = { workspace = true }
+kernel-memory = { workspace = true }
 kernel-privilege = { workspace = true }

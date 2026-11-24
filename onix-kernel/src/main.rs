@@ -1,6 +1,8 @@
 #![no_std]
 #![no_main]
 
+mod memory;
+
 use core::{fmt::Write, num::NonZeroU16, panic::PanicInfo};
 
 use driver_fbuf::Framebuffer;
@@ -13,7 +15,7 @@ use kernel_font::onft::v1::OnftFont as OnftV1;
 use kernel_privilege::{KernelPrivilege, ParentPrivilege, with_kernel_privilege};
 use kernel_screen::text::{ScrollableTextScreen, TextScreen, basic::BasicTextScreen};
 use kernel_util::{color::Color, geometry::GridPosition};
-use limine_boot::device::framebuffer::LimineFramebufferResp;
+use limine_boot::{device::framebuffer::LimineFramebufferResp, memory::Hhdm};
 use x86_64::io::register::PortReg;
 
 static DEFAULT_FONT: &[u8] = include_bytes!(concat!(
@@ -28,6 +30,10 @@ extern "C" fn _start() -> ! {
 }
 
 fn kmain(privilege: KernelPrivilege) -> ! {
+    let hhdm = Hhdm::from_request().expect("Limine should provide an HHDM offset");
+    let translation = memory::HhdmTranslation(&hhdm);
+    let _frame_allocator = memory::init_frame_allocator(&translation);
+
     let response =
         LimineFramebufferResp::from_request().expect("failed to receive bootloader response");
 

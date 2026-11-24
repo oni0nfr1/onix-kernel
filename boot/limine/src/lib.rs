@@ -3,6 +3,7 @@
 use limine_protocol::{RequestsEndMarker, RequestsStartMarker};
 
 pub mod device;
+pub mod memory;
 
 #[used]
 #[unsafe(link_section = ".limine_requests_start")]
