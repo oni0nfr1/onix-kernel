@@ -49,7 +49,7 @@ where
     ///
     /// # Safety
     /// - `registers`의 레지스터는 모두 이 객체가 독점 소유하며, 다른 경로에서 사용되어서는 안 된다.
-    /// - `regiaters`의 각 원소들은 그 인덱스가 16550 레지스터 offset과 일치하는 유효한 레지스터여야 한다.
+    /// - `registers`의 각 원소들은 그 인덱스가 16550 레지스터 offset과 일치하는 유효한 레지스터여야 한다.
     pub unsafe fn new<'a>(
         registers: [R; 8],
         config: LineConfig,
