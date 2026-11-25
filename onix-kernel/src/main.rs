@@ -1,6 +1,8 @@
 #![no_std]
 #![no_main]
 
+mod boot_segmentation;
+
 use core::{fmt::Write, num::NonZeroU16, panic::PanicInfo};
 
 use driver_fbuf::Framebuffer;
@@ -28,6 +30,9 @@ extern "C" fn _start() -> ! {
 }
 
 fn kmain(privilege: KernelPrivilege) -> ! {
+    // SAFETY: kmain은 Limine이 부트 CPU에서 시작하는 경로에서 한 번만 호출된다.
+    unsafe { boot_segmentation::init_boot_segmentation(&privilege) };
+
     let response =
         LimineFramebufferResp::from_request().expect("failed to receive bootloader response");
 
