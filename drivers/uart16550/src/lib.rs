@@ -115,6 +115,7 @@ where
     /// 현재 장치의 IER 값을 반환한다.
     ///
     /// 함수 호출 시점에 DLAB = 0이어야 하며, 반환 시점에도 DLAB을 유지한다.
+    #[allow(unused)]
     fn get_ier<'a>(&self, privilege: &<R as IoRegister>::Privilege<'a>) -> Ier {
         // SAFETY:
         // - 이 시점에서 DLAB = 0이 보장된다.
@@ -153,6 +154,7 @@ where
     /// UART 16550 장치의 baud rate divisor를 읽는다.
     ///
     /// 함수 호출 시점에 DLAB = 1이어야 하며, 반환 시점에도 DLAB을 유지한다.
+    #[allow(unused)]
     fn get_baud_rate_divisor<'a>(
         &mut self,
         privilege: &<R as IoRegister>::Privilege<'a>,

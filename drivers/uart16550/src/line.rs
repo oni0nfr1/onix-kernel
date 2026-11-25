@@ -108,26 +108,32 @@ impl From<Lcr> for u8 {
 pub(crate) struct Lsr(u8);
 
 impl Lsr {
+    #[allow(unused)]
     pub(crate) const fn new() -> Self {
         Self(0b0000_0000)
     }
 
+    #[allow(unused)]
     pub(crate) const fn data_received(&self) -> bool {
         (self.0 & 0b0000_0001) != 0
     }
 
+    #[allow(unused)]
     pub(crate) const fn overrun_error(&self) -> bool {
         (self.0 & 0b0000_0010) != 0
     }
 
+    #[allow(unused)]
     pub(crate) const fn parity_error(&self) -> bool {
         (self.0 & 0b0000_0100) != 0
     }
 
+    #[allow(unused)]
     pub(crate) const fn framing_error(&self) -> bool {
         (self.0 & 0b0000_1000) != 0
     }
 
+    #[allow(unused)]
     pub(crate) const fn break_interrupt(&self) -> bool {
         (self.0 & 0b0001_0000) != 0
     }
@@ -136,10 +142,12 @@ impl Lsr {
         (self.0 & 0b0010_0000) != 0
     }
 
+    #[allow(unused)]
     pub(crate) const fn transmitter_empty(&self) -> bool {
         (self.0 & 0b0100_0000) != 0
     }
 
+    #[allow(unused)]
     pub(crate) const fn fifo_error(&self) -> bool {
         (self.0 & 0b1000_0000) != 0
     }
