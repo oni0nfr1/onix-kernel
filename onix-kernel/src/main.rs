@@ -102,6 +102,8 @@ fn panic(info: &PanicInfo<'_>, privilege: KernelPrivilege) -> ! {
         const { NonZeroU16::new(1).unwrap() },
     );
 
+    // SAFETY: com1_ports는 COM1의 16550 레지스터를 오프셋 0부터 7까지 순서대로
+    // 지정한다. 현재 부트 CPU의 이 패닉 경로만 COM1에 접근하며, 출력 후 정지한다.
     let mut uart = unsafe { Uart16550::new(com1_ports, config, &port_priv) };
 
     let _ = writeln!(uart.writer(&port_priv), "KERNEL PANIC: {}", info.message());
