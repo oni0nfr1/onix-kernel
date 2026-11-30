@@ -12,7 +12,7 @@ const DATA_INDEX: usize = 0x30 >> 3;
 const TSS_INDEX: usize = DATA_INDEX + 1;
 const GDT_ENTRIES: usize = TSS_INDEX + 2;
 
-const CODE_SELECTOR: SegmentSelector = SegmentSelector::kernel_gdt(CODE_INDEX).unwrap();
+pub(super) const CODE_SELECTOR: SegmentSelector = SegmentSelector::kernel_gdt(CODE_INDEX).unwrap();
 const DATA_SELECTOR: SegmentSelector = SegmentSelector::kernel_gdt(DATA_INDEX).unwrap();
 
 static BUILDER: SegmentationBuilder<GDT_ENTRIES> = {

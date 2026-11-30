@@ -78,6 +78,10 @@ impl SegmentSelector {
     const fn encode_kernel_gdt(index: usize) -> Self {
         Self((index as u16) << 3)
     }
+
+    pub(crate) const fn as_raw(self) -> u16 {
+        self.0
+    }
 }
 
 /// TSS에 기록할 스택 상단의 가상 주소.

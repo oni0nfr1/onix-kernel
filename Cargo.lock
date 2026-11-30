@@ -1213,6 +1213,7 @@ dependencies = [
  "font",
  "framebuffer",
  "limine 0.1.0",
+ "memory",
  "privilege",
  "screen",
  "uart16550",

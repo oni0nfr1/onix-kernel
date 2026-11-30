@@ -1,7 +1,9 @@
 #![no_std]
 #![no_main]
+#![feature(abi_x86_interrupt)]
 
 mod boot_segmentation;
+mod interrupt;
 mod memory;
 
 use core::{fmt::Write, num::NonZeroU16, panic::PanicInfo};
@@ -36,7 +38,19 @@ fn kmain(privilege: KernelPrivilege) -> ! {
 
     let hhdm = Hhdm::from_request().expect("Limine should provide an HHDM offset");
     let translation = memory::HhdmTranslation(&hhdm);
-    let _frame_allocator = memory::init_frame_allocator(&translation);
+    let mut frame_allocator = memory::init_frame_allocator(&translation);
+
+    // SAFETY: Limine의 HHDM은 할당기에 넘긴 RAM을 쓰기 가능하게 매핑한다.
+    // 이 부팅 경로는 프레임을 재사용하거나 그 매핑을 바꾸지 않는다. 부트 GDT의
+    // CODE_SELECTOR는 현재 64비트 커널 코드를 가리키며 #BP는 같은 부트 스택을 쓴다.
+    unsafe {
+        interrupt::init_boot_idt(
+            &mut frame_allocator,
+            &translation,
+            boot_segmentation::CODE_SELECTOR,
+            &privilege,
+        );
+    }
 
     let response =
         LimineFramebufferResp::from_request().expect("failed to receive bootloader response");

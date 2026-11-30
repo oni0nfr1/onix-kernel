@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 kernel-display = { workspace = true }
+kernel-memory = { workspace = true }
 kernel-screen = { workspace = true }
 kernel-privilege = { workspace = true }
 kernel-util = { workspace = true }
