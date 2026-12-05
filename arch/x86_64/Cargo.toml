@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+kernel-algorithm = { workspace = true }
 kernel-io = { workspace = true }
 kernel-memory = { workspace = true }
 kernel-privilege = { workspace = true }

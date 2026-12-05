@@ -5,17 +5,21 @@ use core::{
     ptr,
 };
 
-use kernel_memory::frame::FrameAllocator;
+use kernel_memory::{
+    frame::FrameAllocator,
+    page::PageSize,
+    translation::PhysToVirt,
+};
 use kernel_privilege::KernelPrivilege;
 use x86_64::{
     interrupt::{IdtBuilder, IdtStorage, InterruptStackFrame, InterruptVector, load_idt},
-    memory::{address::PhysToVirt, frame::PhysFrame, frame_alloc::FrameAlloc},
+    memory::page::{Size4KiB, alloc::FrameAlloc},
     segmentation::SegmentSelector,
 };
 
 use crate::memory::HhdmTranslation;
 
-const _: () = assert!(size_of::<IdtStorage>() == PhysFrame::SIZE as usize);
+const _: () = assert!(size_of::<IdtStorage>() == Size4KiB::SIZE);
 
 struct KernelVectors;
 
@@ -64,13 +68,12 @@ pub(super) unsafe fn init_boot_idt(
     code_selector: SegmentSelector,
     privilege: &KernelPrivilege<'_>,
 ) {
-    let frame = allocator
-        .allocate()
+    let frame = FrameAllocator::<Size4KiB>::allocate(allocator)
         .expect("failed to allocate the boot IDT frame");
     let address = translation
-        .phys_to_virt(frame.start_address())
+        .to_virt(frame.start_address())
         .expect("the boot IDT frame should have an HHDM address");
-    assert!(address.as_u64() != 0 && address.as_u64().is_multiple_of(PhysFrame::SIZE));
+    assert!(address.as_u64() != 0 && address.as_u64().is_multiple_of(Size4KiB::SIZE as u64));
     let storage =
         ptr::with_exposed_provenance_mut::<MaybeUninit<IdtStorage>>(address.as_u64() as usize);
 

@@ -1,20 +1,29 @@
 use limine_boot::memory::{self as limine_memory, Hhdm};
+use kernel_memory::{
+    address::PhysAddress,
+    translation::{PhysToVirt, VirtToPhys},
+};
 use x86_64::memory::{
-    address::{PhysAddr, PhysToVirt, VirtAddr, VirtToPhys},
-    frame::PhysFrameRange,
-    frame_alloc::FrameAlloc,
+    address::{PhysAddr, VirtAddr},
+    page::{PhysFrameRange, Size4KiB, alloc::FrameAlloc},
 };
 
 pub(super) struct HhdmTranslation<'hhdm>(pub(super) &'hhdm Hhdm);
 
 impl PhysToVirt for HhdmTranslation<'_> {
-    fn phys_to_virt(&self, address: PhysAddr) -> Option<VirtAddr> {
-        VirtAddr::new(self.0.phys_to_virt(address.as_u64())?)
+    type Phys = PhysAddr;
+    type Virt = VirtAddr;
+
+    fn to_virt(&self, address: PhysAddr) -> Option<VirtAddr> {
+        VirtAddr::new(self.0.phys_to_virt(address.as_raw())?)
     }
 }
 
 impl VirtToPhys for HhdmTranslation<'_> {
-    fn virt_to_phys(&self, address: VirtAddr) -> Option<PhysAddr> {
+    type Phys = PhysAddr;
+    type Virt = VirtAddr;
+
+    fn to_phys(&self, address: VirtAddr) -> Option<PhysAddr> {
         PhysAddr::new(self.0.virt_to_phys(address.as_u64())?)
     }
 }
@@ -30,7 +39,7 @@ pub(super) fn init_frame_allocator<'map, 'hhdm>(
     let spaces = limine_memory::usable_ranges()
         .expect("Limine should provide a memory map")
         .map(|(base, byte_len)| {
-            PhysFrameRange::from_start_and_len(base, byte_len).unwrap_or_else(|| {
+            PhysFrameRange::<Size4KiB>::from_start_and_len(base, byte_len).unwrap_or_else(|| {
                 panic!("invalid Limine usable memory range (base {base:#x}, length {byte_len:#x})")
             })
         });
