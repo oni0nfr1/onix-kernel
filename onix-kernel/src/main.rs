@@ -21,6 +21,7 @@ use kernel_screen::text::basic::BasicTextScreen;
 use limine_boot::{device::framebuffer::LimineFramebufferResp, memory::Hhdm};
 use x86_64::{
     io::register::PortReg,
+    cpu::CpuInfo,
     memory::page::{Size1GiB, Size2MiB, Size4KiB},
 };
 
@@ -41,9 +42,11 @@ fn kmain(privilege: KernelPrivilege) -> ! {
     // SAFETY: kmain은 Limine이 부트 CPU에서 시작하는 경로에서 한 번만 호출된다.
     unsafe { boot_segmentation::init_boot_segmentation(&privilege) };
 
+    let cpu = CpuInfo::detect().expect("CPU should report a valid physical address width");
+
     let hhdm = Hhdm::from_request().expect("Limine should provide an HHDM offset");
-    let translation = memory::HhdmTranslation(&hhdm);
-    let mut frame_allocator = memory::init_frame_allocator(&translation);
+    let translation = memory::HhdmTranslation::new(&hhdm, cpu.phys_addr_limit());
+    let mut frame_allocator = memory::init_frame_allocator(&translation, cpu.phys_addr_limit());
 
     // SAFETY: Limine의 HHDM은 할당기에 넘긴 RAM을 쓰기 가능하게 매핑한다.
     // 이 부팅 경로는 프레임을 재사용하거나 그 매핑을 바꾸지 않는다. 부트 GDT의

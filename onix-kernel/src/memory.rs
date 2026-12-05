@@ -4,18 +4,29 @@ use kernel_memory::{
     translation::{PhysToVirt, VirtToPhys},
 };
 use x86_64::memory::{
-    address::{PhysAddr, VirtAddr},
+    address::{PhysAddr, PhysAddrLimit, VirtAddr},
     page::{PhysFrameRange, Size4KiB, alloc::FrameAlloc},
 };
 
-pub(super) struct HhdmTranslation<'hhdm>(pub(super) &'hhdm Hhdm);
+/// Limine HHDM의 고정 오프셋으로 물리 주소와 가상 주소를 변환한다.
+pub(super) struct HhdmTranslation<'hhdm> {
+    hhdm: &'hhdm Hhdm,
+    /// 가상 주소에서 얻은 물리 주소를 검증하는 데 쓴다.
+    phys_limit: PhysAddrLimit,
+}
+
+impl<'hhdm> HhdmTranslation<'hhdm> {
+    pub(super) fn new(hhdm: &'hhdm Hhdm, phys_limit: PhysAddrLimit) -> Self {
+        Self { hhdm, phys_limit }
+    }
+}
 
 impl PhysToVirt for HhdmTranslation<'_> {
     type Phys = PhysAddr;
     type Virt = VirtAddr;
 
     fn to_virt(&self, address: PhysAddr) -> Option<VirtAddr> {
-        VirtAddr::new(self.0.phys_to_virt(address.as_raw())?)
+        VirtAddr::new(self.hhdm.phys_to_virt(address.as_raw())?)
     }
 }
 
@@ -24,12 +35,13 @@ impl VirtToPhys for HhdmTranslation<'_> {
     type Virt = VirtAddr;
 
     fn to_phys(&self, address: VirtAddr) -> Option<PhysAddr> {
-        PhysAddr::new(self.0.virt_to_phys(address.as_u64())?)
+        self.phys_limit.addr(self.hhdm.virt_to_phys(address.as_u64())?)
     }
 }
 
 pub(super) fn init_frame_allocator<'map, 'hhdm>(
     translation: &'map HhdmTranslation<'hhdm>,
+    phys_limit: PhysAddrLimit,
 ) -> FrameAlloc<'map, HhdmTranslation<'hhdm>> {
     assert_eq!(
         limine_memory::uses_minimum_paging_mode(),
@@ -39,7 +51,7 @@ pub(super) fn init_frame_allocator<'map, 'hhdm>(
     let spaces = limine_memory::usable_ranges()
         .expect("Limine should provide a memory map")
         .map(|(base, byte_len)| {
-            PhysFrameRange::<Size4KiB>::from_start_and_len(base, byte_len).unwrap_or_else(|| {
+            PhysFrameRange::<Size4KiB>::from_start_and_len(base, byte_len, phys_limit).unwrap_or_else(|| {
                 panic!("invalid Limine usable memory range (base {base:#x}, length {byte_len:#x})")
             })
         });

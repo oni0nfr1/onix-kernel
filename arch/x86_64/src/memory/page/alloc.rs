@@ -143,10 +143,15 @@ where
         Ok(allocator)
     }
 
-    /// 한 영역 안에서 4KiB 프레임 `count`개를 연속으로 할당하고 첫 프레임의 주소를 반환한다.
+    /// 한 영역 안에서 4KiB 프레임 `count`개를 연속으로 할당하고 그 구간을 반환한다.
     ///
     /// 첫 프레임의 물리 프레임 번호는 `align`의 배수다. 구간 전체를 찾은 뒤에만 비트맵을 바꾼다.
-    fn allocate_frames(&mut self, count: usize, align: usize) -> Result<PhysAddr, FrameAllocError> {
+    /// 반환하는 구간은 영역에서 [`PhysFrameRange::subrange`]로 잘라 낸다.
+    fn allocate_frames(
+        &mut self,
+        count: usize,
+        align: usize,
+    ) -> Result<PhysFrameRange<Size4KiB>, FrameAllocError> {
         if count == 0 {
             return Err(FrameAllocError::EmptyRange);
         }
@@ -171,16 +176,16 @@ where
 
             // find_run은 영역 안에 온전히 들어가는 구간만 반환한다.
             let end = start + count;
-            let address = (start as u64)
-                .checked_mul(Size4KiB::SIZE as u64)
-                .and_then(|offset| range.address_at(offset));
-            let (Some(address), Some(())) = (address, bitmap.fill_range(start..end, true)) else {
+            let run = range
+                .frame_at(start)
+                .and_then(|first| range.subrange(first, count));
+            let (Some(run), Some(())) = (run, bitmap.fill_range(start..end, true)) else {
                 unreachable!("run returned by find_run lies outside its region");
             };
 
             self.next_region = region_index;
             self.next_frame = end;
-            return Ok(address);
+            return Ok(run);
         }
 
         Err(FrameAllocError::OutOfFrames)
@@ -321,8 +326,8 @@ where
 
     fn allocate(&mut self) -> Result<Self::Frame, Self::Error> {
         let per_page = frames_per_page::<S>();
-        let address = self.allocate_frames(per_page, per_page)?;
-        let Some(frame) = PhysFrame::from_start_address(address) else {
+        let run = self.allocate_frames(per_page, per_page)?;
+        let Some(frame) = PhysFrame::from_start_address(run.start().start_address()) else {
             // 첫 프레임의 물리 프레임 번호가 per_page의 배수이므로 주소는 S::SIZE에 정렬된다.
             unreachable!("allocated frame is not aligned to its page size");
         };
@@ -360,12 +365,13 @@ where
         let frame_count = count
             .checked_mul(per_page)
             .ok_or(FrameAllocError::OutOfFrames)?;
-        let address = self.allocate_frames(frame_count, per_page)?;
+        let run = self.allocate_frames(frame_count, per_page)?;
 
-        let range = PhysFrame::from_start_address(address)
-            .and_then(|start| PhysFrameRange::from_start_and_count(start, count));
+        let range = PhysFrame::from_start_address(run.start().start_address())
+            .and_then(|start| run.subrange(start, count));
         let Some(range) = range else {
-            // 첫 프레임은 S::SIZE에 정렬되어 있고, 구간 전체가 검증된 관리 영역 안에 있다.
+            // 첫 프레임은 S::SIZE에 정렬되어 있고, S 프레임 count개는 할당한 4KiB 구간과
+            // 정확히 같은 영역을 차지한다.
             unreachable!("allocated run does not form a valid frame range");
         };
         Ok(range)

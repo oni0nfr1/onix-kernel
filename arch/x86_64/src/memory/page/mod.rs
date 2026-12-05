@@ -4,7 +4,7 @@ pub mod alloc;
 use core::marker::PhantomData;
 
 use kernel_memory::{address::PhysAddress, page::PageSize};
-use crate::memory::address::{PhysAddr, VirtAddr};
+use crate::memory::address::{PhysAddr, PhysAddrLimit, VirtAddr};
 
 // TODO: rust-lang/rust#26925 이슈가 해결되었을 때 이 구조체의 derive를 제거한다.
 // https://github.com/rust-lang/rust/issues/26925
@@ -84,13 +84,17 @@ impl<S> PhysFrameRange<S>
 where
     S: PageSize,
 {
-    pub fn from_start_and_len(start: u64, byte_len: u64) -> Option<Self> {
+    /// 시작 주소와 바이트 길이로 범위를 만든다.
+    ///
+    /// 길이가 0이거나 프레임 크기의 배수가 아니거나, 시작 주소가 정렬되어 있지 않거나,
+    /// 범위의 끝이 `limit`을 넘으면 `None`을 반환한다.
+    pub fn from_start_and_len(start: u64, byte_len: u64, limit: PhysAddrLimit) -> Option<Self> {
         if byte_len == 0 || !byte_len.is_multiple_of(S::SIZE as u64) {
             return None;
         }
 
         let end_exclusive = start.checked_add(byte_len)?;
-        let last_address = PhysAddr::new(end_exclusive - 1)?;
+        let last_address = limit.addr(end_exclusive - 1)?;
         let start = PhysFrame::from_start_address(last_address.address_at_or_below(start)?)?;
         Some(Self {
             start,
@@ -122,12 +126,41 @@ where
 
     /// 시작 프레임부터 `count`개의 프레임을 담는 범위를 만든다.
     ///
-    /// `count`가 0이거나 범위의 끝이 CPU가 지원하는 물리 주소 범위를 넘으면 `None`을 반환한다.
-    pub fn from_start_and_count(start: PhysFrame<S>, count: usize) -> Option<Self> {
+    /// `count`가 0이거나 범위의 끝이 `limit`을 넘으면 `None`을 반환한다.
+    pub fn from_start_and_count(
+        start: PhysFrame<S>,
+        count: usize,
+        limit: PhysAddrLimit,
+    ) -> Option<Self> {
         let byte_len = u64::try_from(count)
             .ok()?
             .checked_mul(S::SIZE as u64)?;
-        Self::from_start_and_len(start.base.as_raw(), byte_len)
+        Self::from_start_and_len(start.base.as_raw(), byte_len, limit)
+    }
+
+    /// `start`부터 페이지 크기 `T`의 프레임 `count`개가 이 범위 안에 온전히 들어가면
+    /// 그 구간을 범위로 반환한다.
+    ///
+    /// 새 범위의 끝은 이 범위의 끝에서 파생하므로 물리 주소 폭을 다시 검사하지 않는다.
+    /// `count`가 0이거나 구간이 이 범위를 벗어나면 `None`을 반환한다.
+    pub fn subrange<T: PageSize>(
+        self,
+        start: PhysFrame<T>,
+        count: usize,
+    ) -> Option<PhysFrameRange<T>> {
+        let first = start.base.as_raw();
+        if count == 0 || first < self.start.base.as_raw() {
+            return None;
+        }
+
+        let byte_len = u64::try_from(count).ok()?.checked_mul(T::SIZE as u64)?;
+        // count가 1 이상이고 T::SIZE가 0이 아니므로 byte_len은 1 이상이다.
+        let last = first.checked_add(byte_len - 1)?;
+        let last_address = self.last_address.address_at_or_below(last)?;
+        Some(PhysFrameRange {
+            start,
+            last_address,
+        })
     }
 
     /// `address`를 포함하는 프레임의 범위 안 인덱스를 구한다. 범위 밖이면 `None`을 반환한다.

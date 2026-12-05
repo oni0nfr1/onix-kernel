@@ -1,5 +1,6 @@
 #![no_std]
 
+pub mod cpu;
 pub mod port;
 pub mod interrupt;
 pub mod io;
