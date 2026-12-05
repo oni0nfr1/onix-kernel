@@ -4,7 +4,7 @@
 
 use core::marker::PhantomData;
 
-use kernel_memory::frame::FrameAllocator;
+use kernel_memory::page::alloc::FrameAllocator;
 use kernel_privilege::KernelPrivilege;
 
 use kernel_memory::translation::PhysToVirt;

@@ -6,8 +6,7 @@ use core::{
 };
 
 use kernel_memory::{
-    frame::FrameAllocator,
-    page::PageSize,
+    page::{PageSize, alloc::FrameAllocator},
     translation::PhysToVirt,
 };
 use kernel_privilege::KernelPrivilege;

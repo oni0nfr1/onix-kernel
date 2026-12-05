@@ -1,3 +1,5 @@
+pub mod alloc;
+
 use crate::address::{PhysAddress, VirtAddress};
 
 // TODO: rust-lang/rust#26925 이슈가 해결되었을 때 이 트레잇의 Copy + Ord + Eq 트레잇 바운드를 제거한다.

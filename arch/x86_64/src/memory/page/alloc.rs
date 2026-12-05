@@ -4,9 +4,11 @@ use core::{ptr, slice};
 
 use kernel_algorithm::bitmap::BitSlice;
 use kernel_memory::{
-    frame::{FrameAllocator, FrameRangeAllocator, FrameRangeReclaimer, FrameReclaimer},
     address::PhysAddress,
-    page::PageSize,
+    page::{
+        PageSize,
+        alloc::{FrameAllocator, FrameRangeAllocator, FrameRangeReclaimer, FrameReclaimer},
+    },
     translation::PhysToVirt,
 };
 

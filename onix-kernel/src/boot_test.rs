@@ -1,8 +1,8 @@
 //! 부팅 중에 실행하는 커널 구성 요소의 자체 검사.
 
-use kernel_memory::{
-    frame::{FrameAllocator, FrameReclaimer},
-    page::PageSize,
+use kernel_memory::page::{
+    PageSize,
+    alloc::{FrameAllocator, FrameReclaimer},
 };
 use x86_64::memory::page::alloc::{FrameAlloc, FrameAllocError};
 

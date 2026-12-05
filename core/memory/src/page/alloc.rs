@@ -1,4 +1,4 @@
-use crate::page::{PageSize, PhysFrame, PhysFrameRange};
+use super::{PageSize, PhysFrame, PhysFrameRange};
 
 /// 할당 가능한 물리 프레임을 하나씩 공급한다.
 pub trait FrameAllocator<S: PageSize> {
