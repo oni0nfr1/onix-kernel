@@ -3,6 +3,8 @@
 #![feature(abi_x86_interrupt)]
 
 mod boot_segmentation;
+mod boot_test;
+mod console;
 mod interrupt;
 mod memory;
 
@@ -13,13 +15,16 @@ use driver_uart16550::{
     Uart16550,
     line::{DataBits, LineConfig, ParityType, StopBits},
 };
-use kernel_display::DisplayDevice;
 use kernel_font::onft::v1::OnftFont as OnftV1;
 use kernel_privilege::{KernelPrivilege, ParentPrivilege, with_kernel_privilege};
-use kernel_screen::text::{ScrollableTextScreen, TextScreen, basic::BasicTextScreen};
-use kernel_util::{color::Color, geometry::GridPosition};
+use kernel_screen::text::basic::BasicTextScreen;
 use limine_boot::{device::framebuffer::LimineFramebufferResp, memory::Hhdm};
-use x86_64::io::register::PortReg;
+use x86_64::{
+    io::register::PortReg,
+    memory::page::{Size1GiB, Size2MiB, Size4KiB},
+};
+
+use crate::console::BootConsole;
 
 static DEFAULT_FONT: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -63,30 +68,22 @@ fn kmain(privilege: KernelPrivilege) -> ! {
     let font =
         OnftV1::parse(DEFAULT_FONT).expect("default font should be valid ONFT v1 font binary");
 
-    let mut screen = BasicTextScreen::new(fbuf, font);
+    let mut console = BootConsole::new(BasicTextScreen::new(fbuf, font));
 
-    for i in 0..10 {
-        print_str(&mut screen, i, "Hello World!");
-    }
-
-    screen.scroll(3, Color::BLUE);
+    console.report(
+        "4KiB Frame Allocation Test",
+        boot_test::frame_allocation::<Size4KiB>(&mut frame_allocator),
+    );
+    console.report(
+        "2MiB Frame Allocation Test",
+        boot_test::frame_allocation::<Size2MiB>(&mut frame_allocator),
+    );
+    console.report(
+        "1GiB Frame Allocation Test",
+        boot_test::frame_allocation::<Size1GiB>(&mut frame_allocator),
+    );
 
     halt(&privilege)
-}
-
-fn print_str<T>(screen: &mut BasicTextScreen<T>, row: usize, text: &str)
-where
-    T: DisplayDevice<DeviceError = !>,
-{
-    assert!(screen.size().cols >= text.chars().count());
-
-    for (index, ch) in text.chars().enumerate() {
-        let position = GridPosition::new(index, row);
-
-        screen
-            .put_char(position, ch, Color::WHITE, Color::BLACK)
-            .unwrap();
-    }
 }
 
 #[panic_handler]
