@@ -35,8 +35,8 @@ fn reads_spec_example_pixels_and_bounds() {
     bytes[start + 15] = 0x01;
 
     let font = OnftFont::parse(into_static(bytes)).unwrap();
-    assert_eq!(font.metrics().width(), 8);
-    assert_eq!(font.metrics().height(), 16);
+    assert_eq!(font.metrics().width, 8);
+    assert_eq!(font.metrics().height, 16);
     let glyph = font.glyph('A').unwrap();
     for x in 0..8 {
         assert_eq!(glyph.pixel(x, 0), Some(x == 0 || x == 7));
@@ -193,7 +193,7 @@ fn reads_little_endian_dimensions_from_unaligned_input() {
 
     let bytes = into_static(bytes);
     let font = OnftFont::parse(&bytes[1..]).unwrap();
-    assert_eq!(font.metrics().width(), 257);
-    assert_eq!(font.metrics().height(), 1);
+    assert_eq!(font.metrics().width, 257);
+    assert_eq!(font.metrics().height, 1);
     assert_eq!(font.glyph('\0').unwrap().pixel(256, 0), Some(true));
 }
