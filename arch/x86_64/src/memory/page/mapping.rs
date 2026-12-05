@@ -54,7 +54,7 @@ pub enum PrepareError<E> {
 /// 중간 테이블이 준비된 미매핑 페이지입니다.
 pub struct PreparedPage<'mapper> {
     entry: *mut u64,
-    page: VirtPage,
+    page: VirtPage<Size4KiB>,
     root: PhysFrame<Size4KiB>,
     flags: PageFlags,
     _mapper: PhantomData<&'mapper mut ()>,
@@ -82,7 +82,7 @@ impl<'map, M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>> PageMapper<'map, M> 
     /// 할당 RAM이어야 하며, 연결된 테이블을 사용하는 동안 재사용되어서는 안 됩니다.
     pub unsafe fn prepare<A>(
         &mut self,
-        page: VirtPage,
+        page: VirtPage<Size4KiB>,
         flags: PageFlags,
         table_frames: &mut A,
         privilege: &KernelPrivilege<'_>,
@@ -101,7 +101,7 @@ impl<'map, M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>> PageMapper<'map, M> 
     /// 현재 CPU의 활성 번역 컨텍스트 외에는 유효한 TLB 엔트리가 없어야 합니다.
     pub unsafe fn unmap(
         &mut self,
-        page: VirtPage,
+        page: VirtPage<Size4KiB>,
         privilege: &KernelPrivilege<'_>,
     ) -> Result<Option<PhysFrame<Size4KiB>>, MappingError> {
         todo!()

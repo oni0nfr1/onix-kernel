@@ -1,11 +1,12 @@
 use limine_boot::memory::{self as limine_memory, Hhdm};
 use kernel_memory::{
     address::PhysAddress,
-    translation::{PhysToVirt, VirtToPhys},
+    page::{PageSize, PhysFrameRange as _, VirtPageRange as _},
+    translation::{FrameToPage, PageToFrame, PhysToVirt, VirtToPhys},
 };
 use x86_64::memory::{
     address::{PhysAddr, PhysAddrLimit, VirtAddr},
-    page::{PhysFrameRange, Size4KiB, alloc::FrameAlloc},
+    page::{PhysFrame, PhysFrameRange, Size4KiB, VirtPage, VirtPageRange, alloc::FrameAlloc},
 };
 
 /// Limine HHDM의 고정 오프셋으로 물리 주소와 가상 주소를 변환한다.
@@ -36,6 +37,45 @@ impl VirtToPhys for HhdmTranslation<'_> {
 
     fn to_phys(&self, address: VirtAddr) -> Option<PhysAddr> {
         self.phys_limit.addr(self.hhdm.virt_to_phys(address.as_u64())?)
+    }
+}
+
+/// HHDM 오프셋이 `S::SIZE`에 정렬되어 있지 않으면 변환 결과가 페이지 경계에 맞지 않으므로
+/// `None`을 반환한다.
+impl<S: PageSize> FrameToPage<S> for HhdmTranslation<'_> {
+    type Frame = PhysFrame<S>;
+    type Page = VirtPage<S>;
+    type FrameRange = PhysFrameRange<S>;
+    type PageRange = VirtPageRange<S>;
+
+    fn to_page(&self, frame: Self::Frame) -> Option<Self::Page> {
+        VirtPage::from_start_address(self.to_virt(frame.start_address())?)
+    }
+
+    fn to_page_range(&self, frame_range: Self::FrameRange) -> Option<Self::PageRange> {
+        let start = self.to_virt(frame_range.start().start_address())?;
+        let byte_len = u64::try_from(frame_range.len())
+            .ok()?
+            .checked_mul(S::SIZE as u64)?;
+        // HHDM 오프셋은 일정하므로 연속된 프레임은 연속된 가상 주소로 변환된다.
+        VirtPageRange::from_start_and_len(start.as_u64(), byte_len)
+    }
+}
+
+/// HHDM 오프셋이 `S::SIZE`에 정렬되어 있지 않거나 결과가 물리 주소 폭을 넘으면 `None`을 반환한다.
+impl<S: PageSize> PageToFrame<S> for HhdmTranslation<'_> {
+    type Frame = PhysFrame<S>;
+    type Page = VirtPage<S>;
+    type FrameRange = PhysFrameRange<S>;
+    type PageRange = VirtPageRange<S>;
+
+    fn to_frame(&self, page: Self::Page) -> Option<Self::Frame> {
+        PhysFrame::from_start_address(self.to_phys(page.start_address())?)
+    }
+
+    fn to_frame_range(&self, page_range: Self::PageRange) -> Option<Self::FrameRange> {
+        let start = <Self as PageToFrame<S>>::to_frame(self, page_range.start())?;
+        PhysFrameRange::from_start_and_count(start, page_range.len(), self.phys_limit)
     }
 }
 

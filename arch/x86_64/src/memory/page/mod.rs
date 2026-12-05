@@ -5,7 +5,7 @@ mod frame;
 mod virt;
 
 pub use frame::{PhysFrame, PhysFrameIter, PhysFrameRange};
-pub use virt::VirtPage;
+pub use virt::{VirtPage, VirtPageIter, VirtPageRange};
 
 use kernel_memory::page::PageSize;
 
