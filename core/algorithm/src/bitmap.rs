@@ -62,6 +62,11 @@ impl<'a> BitSlice<'a> {
         Some(())
     }
 
+    /// `idx` 위치의 비트를 `value`로 설정한다.
+    ///
+    /// # Panics
+    /// `idx`가 비트 슬라이스 길이 이상이면 패닉한다. 패닉 없이 처리하려면
+    /// [`BitSlice::try_set`]을 사용한다.
     pub fn set(&mut self, idx: usize, value: bool) {
         self.try_set(idx, value).unwrap();
     }
@@ -81,6 +86,11 @@ impl<'a> BitSlice<'a> {
         Some(())
     }
 
+    /// `idx` 위치의 비트를 반전한다.
+    ///
+    /// # Panics
+    /// `idx`가 비트 슬라이스 길이 이상이면 패닉한다. 패닉 없이 처리하려면
+    /// [`BitSlice::try_toggle`]을 사용한다.
     pub fn toggle(&mut self, idx: usize) {
         self.try_toggle(idx).unwrap();
     }
