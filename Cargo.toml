@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "arch/x86_64",
     "boot/limine",
+    "core/algorithm",
     "core/display",
     "core/font",
     "core/io",
@@ -19,6 +20,7 @@ members = [
 
 [workspace.dependencies]
 limine-boot = { package = "limine", path = "boot/limine" }
+kernel-algorithm = { package = "algorithm", path = "core/algorithm" }
 kernel-display = { package = "display", path = "core/display" }
 kernel-font = { package = "font", path = "core/font" }
 kernel-io = { package = "io", path = "core/io" }
