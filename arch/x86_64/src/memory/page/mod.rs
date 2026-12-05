@@ -8,7 +8,7 @@ use crate::memory::address::{PhysAddr, VirtAddr};
 
 // TODO: rust-lang/rust#26925 이슈가 해결되었을 때 이 구조체의 derive를 제거한다.
 // https://github.com/rust-lang/rust/issues/26925
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Size4KiB;
 
 impl PageSize for Size4KiB {
@@ -17,7 +17,7 @@ impl PageSize for Size4KiB {
 
 // TODO: rust-lang/rust#26925 이슈가 해결되었을 때 이 구조체의 derive를 제거한다.
 // https://github.com/rust-lang/rust/issues/26925
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Size2MiB;
 
 impl PageSize for Size2MiB {
@@ -26,7 +26,7 @@ impl PageSize for Size2MiB {
 
 // TODO: rust-lang/rust#26925 이슈가 해결되었을 때 이 구조체의 derive를 제거한다.
 // https://github.com/rust-lang/rust/issues/26925
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Size1GiB;
 
 impl PageSize for Size1GiB {
