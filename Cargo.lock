@@ -345,6 +345,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "direct-map"
+version = "0.1.0"
+dependencies = [
+ "memory",
+]
+
+[[package]]
 name = "display"
 version = "0.1.0"
 dependencies = [
