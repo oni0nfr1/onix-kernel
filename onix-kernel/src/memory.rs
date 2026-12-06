@@ -1,9 +1,12 @@
+use kernel_direct_map::DirectMapPages;
+use kernel_slab::kmalloc::Kmalloc;
 use limine_boot::memory::{self as limine_memory, Hhdm};
 use kernel_memory::{
     address::PhysAddress,
     page::{PageSize, PhysFrameRange as _, VirtPageRange as _},
     translation::{FrameToPage, PageToFrame, PhysToVirt, VirtToPhys},
 };
+use crate::heap::LocalHeap;
 use x86_64::memory::{
     address::{PhysAddr, PhysAddrLimit, VirtAddr},
     page::{PhysFrame, PhysFrameRange, Size4KiB, VirtPage, VirtPageRange, alloc::FrameAlloc},
@@ -101,4 +104,35 @@ pub(super) fn init_frame_allocator<'map, 'hhdm>(
     // 고정 오프셋으로 주소를 변환한다. kmain은 해당 RAM을 이 할당기에만 넘기고,
     // 할당기를 사용하는 동안 부트로더가 설정한 페이지 테이블을 유지한다.
     unsafe { FrameAlloc::new(spaces, translation) }.expect("frame allocator initialization failed")
+}
+
+/// 커널의 직접 매핑(HHDM) 페이지 공급원
+pub(super) type KernelPages<'map, 'hhdm> =
+    DirectMapPages<FrameAlloc<'map, HhdmTranslation<'hhdm>>, HhdmTranslation<'hhdm>>;
+
+/// kmain 안에서 쓰는 지역 커널 힙
+pub(super) type KernelLocalHeap<'map, 'hhdm> = LocalHeap<Size4KiB, KernelPages<'map, 'hhdm>>;
+
+/// 프레임 할당기를 넘겨받아 HHDM 위에 지역 커널 힙을 만든다.
+///
+/// 프레임 할당기는 HHDM 변환기를 따로 빌리고 있으므로, 힙의 페이지 공급원에는 같은 HHDM으로 만든
+/// 새 변환기를 넘긴다.
+pub(super) fn init_local_heap<'map, 'hhdm>(
+    frame_allocator: FrameAlloc<'map, HhdmTranslation<'hhdm>>,
+    hhdm: &'hhdm Hhdm,
+    phys_limit: PhysAddrLimit,
+) -> KernelLocalHeap<'map, 'hhdm> {
+    let translation = HhdmTranslation::new(hhdm, phys_limit);
+
+    // SAFETY:
+    // - frame_allocator는 Limine USABLE 영역만 관리하며(init_frame_allocator 참고), 돌려주는 프레임은 다른 곳이
+    //   쓰지 않는 RAM이다. 이 함수가 할당기를 넘겨받으므로 이후 할당은 모두 이 공급원을 거친다.
+    // - Limine의 HHDM은 USABLE 영역 전체를 오프셋만큼 떨어진 상위 절반 주소에 읽기·쓰기 가능하게 연속으로 매핑한다.
+    //   물리 페이지를 같은 오프셋의 가상 페이지로 매핑하려면 오프셋이 4KiB에 정렬되어야 하므로, 4KiB 프레임과
+    //   그 범위의 변환은 항상 정렬된 canonical 페이지가 된다.
+    // - kmain은 이 힙을 쓰는 동안 부트로더가 설정한 페이지 테이블을 바꾸지 않는다.
+    // - HhdmTranslation의 두 변환은 같은 고정 오프셋을 더하고 빼므로 서로의 역변환이다.
+    let pages = unsafe { DirectMapPages::new(frame_allocator, translation) };
+    let kmalloc = Kmalloc::new(pages).expect("4KiB pages should hold every kmalloc size class");
+    LocalHeap::new(kmalloc)
 }

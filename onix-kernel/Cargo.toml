@@ -14,3 +14,5 @@ limine-boot = { workspace = true }
 driver-fbuf = { workspace = true }
 driver-uart16550 = { workspace = true }
 x86_64 = { workspace = true }
+kernel-direct-map = { workspace = true }
+kernel-slab = { workspace = true }

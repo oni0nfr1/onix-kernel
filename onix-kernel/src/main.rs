@@ -1,10 +1,14 @@
 #![no_std]
 #![no_main]
 #![feature(abi_x86_interrupt)]
+#![feature(allocator_api)]
+
+extern crate alloc;
 
 mod boot_segmentation;
 mod boot_test;
 mod console;
+mod heap;
 mod interrupt;
 mod memory;
 
@@ -26,6 +30,9 @@ use x86_64::{
 };
 
 use crate::console::BootConsole;
+
+#[global_allocator]
+static GLOBAL_ALLOCATOR: heap::RejectingGlobalAlloc = heap::RejectingGlobalAlloc;
 
 static DEFAULT_FONT: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -93,6 +100,10 @@ fn kmain(privilege: KernelPrivilege) -> ! {
         "2MiB Frame Range Allocation Test",
         boot_test::frame_range_allocation::<Size2MiB>(&mut frame_allocator),
     );
+
+    // 이후로 프레임 할당기는 힙이 소유한다.
+    let heap = memory::init_local_heap(frame_allocator, &hhdm, cpu.phys_addr_limit());
+    console.report("Local Heap Test", boot_test::heap_allocation(&heap));
 
     halt(&privilege)
 }

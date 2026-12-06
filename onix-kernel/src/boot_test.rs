@@ -1,12 +1,18 @@
 //! 부팅 중에 실행하는 커널 구성 요소의 자체 검사.
 
+use alloc::{boxed::Box, collections::TryReserveError, vec::Vec};
+
+use kernel_direct_map::DirectMapError;
 use kernel_memory::page::{
     PageSize, PhysFrameRange as _,
     alloc::{FrameAllocator, FrameRangeAllocator, FrameRangeReclaimer, FrameReclaimer},
 };
-use x86_64::memory::page::alloc::{FrameAlloc, FrameAllocError};
+use x86_64::memory::page::{
+    Size4KiB,
+    alloc::{FrameAlloc, FrameAllocError},
+};
 
-use crate::memory::HhdmTranslation;
+use crate::memory::{HhdmTranslation, KernelLocalHeap};
 
 /// 프레임 할당 검사가 실패한 단계
 #[derive(Debug)]
@@ -70,4 +76,75 @@ pub(super) fn frame_range_allocation<S: PageSize>(
         Err(FrameAllocError::AlreadyFree) => Ok(()),
         other => Err(FrameTestError::DoubleFreeNotDetected(other)),
     }
+}
+
+/// 지역 힙 검사가 실패한 단계
+#[derive(Debug)]
+#[allow(dead_code, reason = "필드는 부팅 로그의 Debug 출력으로만 읽는다")]
+pub(super) enum HeapTestError {
+    /// `Vec` 용량을 확보하지 못했다.
+    Reserve(TryReserveError),
+    /// `Box`를 할당하지 못했다.
+    BoxAllocation,
+    /// 기록한 값을 다시 읽었을 때 달라졌다.
+    ContentMismatch(&'static str),
+    /// empty slab을 페이지 할당기에 반환하지 못했다.
+    ReleaseEmpty(DirectMapError<FrameAllocError>),
+}
+
+/// 검사용 값. 인덱스마다 다른 비트 패턴을 만든다.
+fn pattern(index: usize) -> u64 {
+    (index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+}
+
+/// 지역 힙으로 다음을 확인한다.
+///
+/// - 작은 객체 여러 개(`Box`): slab 경로
+/// - 원소를 계속 추가하며 커지는 `Vec`: 여러 크기 클래스를 거쳐 큰 할당 경로까지
+/// - 여러 페이지 크기의 `Vec` 버퍼: 큰 할당 경로
+///
+/// 각 경우에 기록한 값을 다시 읽어 확인하고, 끝나면 모두 해제한 뒤 empty slab을 반환한다.
+pub(super) fn heap_allocation(heap: &KernelLocalHeap<'_, '_>) -> Result<(), HeapTestError> {
+    /// 작은 `Box` 수. 64바이트 이하 클래스의 slab 여러 개를 채운다.
+    const BOX_COUNT: usize = 512;
+    /// 원소를 하나씩 추가할 `Vec<u64>`의 최종 길이(32KiB)
+    const GROWING_LEN: usize = 4096;
+    /// 큰 할당 경로로 가는 버퍼 크기. 페이지 경계에 맞지 않는 크기로 고른다.
+    const BUFFER_LEN: usize = 3 * Size4KiB::SIZE + 100;
+
+    // 1. slab 경로: 작은 객체 여러 개
+    let mut boxes = Vec::new_in(heap);
+    boxes.try_reserve_exact(BOX_COUNT).map_err(HeapTestError::Reserve)?;
+    for index in 0..BOX_COUNT {
+        let value = Box::try_new_in(pattern(index), heap).map_err(|_| HeapTestError::BoxAllocation)?;
+        // 용량을 미리 확보했으므로 재할당하지 않는다.
+        boxes.push(value);
+    }
+    if !boxes.iter().enumerate().all(|(index, value)| **value == pattern(index)) {
+        return Err(HeapTestError::ContentMismatch("small boxes"));
+    }
+    drop(boxes);
+
+    // 2. 재할당으로 여러 크기 클래스를 거쳐 큰 할당 경로까지 커지는 Vec
+    let mut growing = Vec::new_in(heap);
+    for index in 0..GROWING_LEN {
+        growing.try_reserve(1).map_err(HeapTestError::Reserve)?;
+        growing.push(pattern(index));
+    }
+    if !growing.iter().enumerate().all(|(index, &value)| value == pattern(index)) {
+        return Err(HeapTestError::ContentMismatch("growing vec"));
+    }
+    drop(growing);
+
+    // 3. 큰 할당 경로: 여러 페이지에 걸친 버퍼
+    let mut buffer = Vec::new_in(heap);
+    buffer.try_reserve_exact(BUFFER_LEN).map_err(HeapTestError::Reserve)?;
+    // 용량을 미리 확보했으므로 재할당하지 않는다.
+    buffer.extend((0..BUFFER_LEN).map(|index| (index % 251) as u8));
+    if !buffer.iter().enumerate().all(|(index, &byte)| byte == (index % 251) as u8) {
+        return Err(HeapTestError::ContentMismatch("multi-page buffer"));
+    }
+    drop(buffer);
+
+    heap.release_empty().map_err(HeapTestError::ReleaseEmpty)
 }
