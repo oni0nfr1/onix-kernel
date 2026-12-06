@@ -14,6 +14,7 @@ members = [
     "drivers/framebuffer",
     "drivers/uart16550",
     "impl/direct-map",
+    "impl/slab",
     "onix-kernel",
     "xtasks/limine-setup",
     "xtasks/mkimg",
@@ -32,4 +33,5 @@ kernel-util = { package = "util", path = "core/util" }
 driver-fbuf = { package = "framebuffer", path = "drivers/framebuffer" }
 driver-uart16550 = { package = "uart16550", path = "drivers/uart16550" }
 kernel-direct-map = { package = "direct-map", path = "impl/direct-map" }
+kernel-slab = { package = "slab", path = "impl/slab" }
 x86_64 = { package = "x86_64", path = "arch/x86_64" }
