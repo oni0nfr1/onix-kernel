@@ -76,3 +76,16 @@ impl From<VirtAddr> for usize {
         value.0 as Self
     }
 }
+
+/// `usize` 값이 x86_64 4단계 페이징의 canonical 주소가 아니다.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NonCanonicalAddr;
+
+impl TryFrom<usize> for VirtAddr {
+    type Error = NonCanonicalAddr;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        let address = u64::try_from(value).map_err(|_| NonCanonicalAddr)?;
+        Self::new(address).ok_or(NonCanonicalAddr)
+    }
+}

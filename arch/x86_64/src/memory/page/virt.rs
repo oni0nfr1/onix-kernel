@@ -43,6 +43,11 @@ where
     type Address = VirtAddr;
     type Size = S;
 
+    fn from_start_address(address: Self::Address) -> Option<Self> {
+        // 같은 이름의 고유 메서드가 트레잇 메서드보다 우선하므로 재귀하지 않는다.
+        VirtPage::from_start_address(address)
+    }
+
     fn start_address(self) -> Self::Address {
         self.base
     }
@@ -170,6 +175,11 @@ where
     S: PageSize,
 {
     type Page = VirtPage<S>;
+
+    fn from_start_and_count(start: Self::Page, count: usize) -> Option<Self> {
+        // 같은 이름의 고유 메서드가 트레잇 메서드보다 우선하므로 재귀하지 않는다.
+        VirtPageRange::from_start_and_count(start, count)
+    }
 
     fn start(self) -> Self::Page {
         self.start
