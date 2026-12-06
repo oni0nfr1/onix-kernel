@@ -85,6 +85,14 @@ fn kmain(privilege: KernelPrivilege) -> ! {
         "1GiB Frame Allocation Test",
         boot_test::frame_allocation::<Size1GiB>(&mut frame_allocator),
     );
+    console.report(
+        "4KiB Frame Range Allocation Test",
+        boot_test::frame_range_allocation::<Size4KiB>(&mut frame_allocator),
+    );
+    console.report(
+        "2MiB Frame Range Allocation Test",
+        boot_test::frame_range_allocation::<Size2MiB>(&mut frame_allocator),
+    );
 
     halt(&privilege)
 }
