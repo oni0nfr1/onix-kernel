@@ -52,8 +52,9 @@ fn kmain(privilege: KernelPrivilege) -> ! {
     let cpu = CpuInfo::detect().expect("CPU should report a valid physical address width");
 
     let hhdm = Hhdm::from_request().expect("Limine should provide an HHDM offset");
-    let translation = memory::HhdmTranslation::new(&hhdm, cpu.phys_addr_limit());
-    let mut frame_allocator = memory::init_frame_allocator(&translation, cpu.phys_addr_limit());
+    let translation = memory::HhdmTranslation::new(hhdm, cpu.phys_addr_limit());
+    let mut frame_allocator =
+        memory::init_frame_allocator(translation.clone(), cpu.phys_addr_limit());
 
     // SAFETY: Limine의 HHDM은 할당기에 넘긴 RAM을 쓰기 가능하게 매핑한다.
     // 이 부팅 경로는 프레임을 재사용하거나 그 매핑을 바꾸지 않는다. 부트 GDT의
@@ -102,7 +103,7 @@ fn kmain(privilege: KernelPrivilege) -> ! {
     );
 
     // 이후로 프레임 할당기는 힙이 소유한다.
-    let heap = memory::init_local_heap(frame_allocator, &hhdm, cpu.phys_addr_limit());
+    let heap = memory::init_local_heap(frame_allocator, translation);
     console.report("Local Heap Test", boot_test::heap_allocation(&heap));
 
     halt(&privilege)

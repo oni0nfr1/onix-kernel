@@ -17,6 +17,10 @@ static MEMMAP_REQUEST: MemmapRequest = MemmapRequest::new();
 static PAGING_MODE_REQUEST: PagingModeRequest = PagingModeRequest::new_exact(PagingMode::MIN);
 
 /// Limine이 설정한 초기 HHDM의 주소 변환기입니다.
+///
+/// 복제는 명시적으로 한다. 커널이 자체 직접 매핑으로 주소 공간을 바꿀 때 이 값을 들고 있는 곳을 찾을 수 있게
+/// `Copy`는 구현하지 않는다.
+#[derive(Clone)]
 pub struct Hhdm {
     offset: u64,
 }

@@ -27,13 +27,13 @@ const BITS_PER_FRAME: usize = Size4KiB::SIZE * u8::BITS as usize;
 /// 비트맵은 영역의 4KiB 프레임마다 비트 하나를 두며, 1은 사용 중(메타데이터 프레임 포함),
 /// 0은 빈 프레임이다. 더 큰 페이지 크기의 프레임은 물리 주소가 그 크기에 정렬된
 /// 연속 4KiB 프레임 구간으로 할당한다. 할당 하나는 항상 한 영역 안에 있다.
-pub struct FrameAlloc<'map, M>
+pub struct FrameAlloc<M>
 where
     M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>,
 {
     regions: [Option<PhysFrameRange<Size4KiB>>; MAX_REGIONS],
     region_count: usize,
-    translation: &'map M,
+    translation: M,
     /// 다음 탐색을 시작할 영역의 인덱스
     next_region: usize,
     /// 다음 탐색을 시작할 영역 안 4KiB 프레임 인덱스
@@ -62,7 +62,7 @@ pub enum FrameAllocError {
     AlreadyFree,
 }
 
-impl<'map, M> FrameAlloc<'map, M>
+impl<M> FrameAlloc<M>
 where
     M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>,
 {
@@ -78,7 +78,7 @@ where
     /// 변환되어야 하며, 그 가상 주소에서 같은 RAM을 읽고 쓸 수 있어야 한다.
     pub unsafe fn new(
         spaces: impl IntoIterator<Item = PhysFrameRange<Size4KiB>>,
-        translation: &'map M,
+        translation: M,
     ) -> Result<Self, FrameAllocInitError> {
         let mut allocator = Self {
             regions: [None; MAX_REGIONS],
@@ -103,7 +103,7 @@ where
                 .regions
                 .get_mut(allocator.region_count)
                 .ok_or(FrameAllocInitError::TooManyRegions)?;
-            Self::validate_bitmap_mapping(translation, range)?;
+            Self::validate_bitmap_mapping(&allocator.translation, range)?;
             *slot = Some(range);
             allocator.region_count += 1;
         }
@@ -113,7 +113,7 @@ where
         }
 
         for range in allocator.regions.iter().flatten().copied() {
-            let Some(bitmap) = Self::bitmap_start(translation, range) else {
+            let Some(bitmap) = Self::bitmap_start(&allocator.translation, range) else {
                 // 위의 검증에서 같은 변환이 성공한 영역만 regions에 들어간다.
                 unreachable!("validated region lost its bitmap mapping");
             };
@@ -292,7 +292,7 @@ where
         region_index: usize,
     ) -> Option<(PhysFrameRange<Size4KiB>, BitSlice<'_>)> {
         let range = (*self.regions.get(region_index)?)?;
-        let bitmap = Self::bitmap_start(self.translation, range)?;
+        let bitmap = Self::bitmap_start(&self.translation, range)?;
         let word_count = BitSlice::required_words(range.frame_count());
 
         // SAFETY: regions에는 주소가 검증되고 비트맵 워드가 모두 초기화된 영역만 들어 있다.
@@ -318,7 +318,7 @@ const fn frames_per_page<S: PageSize>() -> usize {
     S::SIZE / Size4KiB::SIZE
 }
 
-impl<S, M> FrameAllocator<S> for FrameAlloc<'_, M>
+impl<S, M> FrameAllocator<S> for FrameAlloc<M>
 where
     S: PageSize,
     M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>,
@@ -337,7 +337,7 @@ where
     }
 }
 
-impl<S, M> FrameReclaimer<S> for FrameAlloc<'_, M>
+impl<S, M> FrameReclaimer<S> for FrameAlloc<M>
 where
     S: PageSize,
     M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>,
@@ -351,7 +351,7 @@ where
     }
 }
 
-impl<S, M> FrameRangeAllocator<S> for FrameAlloc<'_, M>
+impl<S, M> FrameRangeAllocator<S> for FrameAlloc<M>
 where
     S: PageSize,
     M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>,
@@ -380,7 +380,7 @@ where
     }
 }
 
-impl<S, M> FrameRangeReclaimer<S> for FrameAlloc<'_, M>
+impl<S, M> FrameRangeReclaimer<S> for FrameAlloc<M>
 where
     S: PageSize,
     M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>,

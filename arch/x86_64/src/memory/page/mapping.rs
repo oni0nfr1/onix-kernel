@@ -26,9 +26,9 @@ impl AddressSpace {
     }
 }
 
-pub struct PageMapper<'map, M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>> {
+pub struct PageMapper<M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>> {
     space: AddressSpace,
-    table_access: &'map M,
+    table_access: M,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,13 +60,13 @@ pub struct PreparedPage<'mapper> {
     _mapper: PhantomData<&'mapper mut ()>,
 }
 
-impl<'map, M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>> PageMapper<'map, M> {
+impl<M: PhysToVirt<Phys = PhysAddr, Virt = VirtAddr>> PageMapper<M> {
     /// # Safety
     /// `space`는 수명이 유지되는 유효한 4단계 테이블을 가리켜야 합니다. 테이블에
     /// 접근하는 동안 `table_access`가 제공하는 가상 주소는 같은 테이블 메모리에
     /// 읽기·쓰기 가능하게 매핑되어 있어야 합니다. 이 매퍼로 수정할 테이블 항목에
     /// 대해 다른 소프트웨어 작성자나 접근과 충돌하는 Rust 참조가 없어야 합니다.
-    pub unsafe fn new(space: AddressSpace, table_access: &'map M) -> Self {
+    pub unsafe fn new(space: AddressSpace, table_access: M) -> Self {
         todo!()
     }
 

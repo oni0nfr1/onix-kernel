@@ -62,8 +62,8 @@ extern "x86-interrupt" fn breakpoint_handler(_frame: InterruptStackFrame) {}
 /// CPU가 IDT를 참조하는 동안 해당 프레임과 매핑을 유지해야 한다. 예외 진입과
 /// 복귀에 쓰는 코드 세그먼트와 스택은 등록된 핸들러의 실행 규약을 만족해야 한다.
 pub(super) unsafe fn init_boot_idt(
-    allocator: &mut FrameAlloc<'_, HhdmTranslation<'_>>,
-    translation: &HhdmTranslation<'_>,
+    allocator: &mut FrameAlloc<HhdmTranslation>,
+    translation: &HhdmTranslation,
     code_selector: SegmentSelector,
     privilege: &KernelPrivilege<'_>,
 ) {

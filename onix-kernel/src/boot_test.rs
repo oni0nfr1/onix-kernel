@@ -29,7 +29,7 @@ pub(super) enum FrameTestError {
 /// 페이지 크기 `S`의 프레임 하나를 할당하고 반환한 뒤, 같은 프레임의 이중 반환이
 /// 거부되는지 확인한다. 검사에 쓴 프레임은 빈 상태로 할당기에 돌아간다.
 pub(super) fn frame_allocation<S: PageSize>(
-    allocator: &mut FrameAlloc<'_, HhdmTranslation<'_>>,
+    allocator: &mut FrameAlloc<HhdmTranslation>,
 ) -> Result<(), FrameTestError> {
     let frame = FrameAllocator::<S>::allocate(allocator).map_err(FrameTestError::Allocate)?;
 
@@ -49,7 +49,7 @@ pub(super) fn frame_allocation<S: PageSize>(
 /// 페이지 크기 `S`의 연속 프레임 여러 개를 할당하고 반환한 뒤, 같은 범위의 이중 반환이
 /// 거부되는지 확인한다. 검사에 쓴 프레임은 빈 상태로 할당기에 돌아간다.
 pub(super) fn frame_range_allocation<S: PageSize>(
-    allocator: &mut FrameAlloc<'_, HhdmTranslation<'_>>,
+    allocator: &mut FrameAlloc<HhdmTranslation>,
 ) -> Result<(), FrameTestError> {
     const COUNT: usize = 3;
 
@@ -104,7 +104,7 @@ fn pattern(index: usize) -> u64 {
 /// - 여러 페이지 크기의 `Vec` 버퍼: 큰 할당 경로
 ///
 /// 각 경우에 기록한 값을 다시 읽어 확인하고, 끝나면 모두 해제한 뒤 empty slab을 반환한다.
-pub(super) fn heap_allocation(heap: &KernelLocalHeap<'_, '_>) -> Result<(), HeapTestError> {
+pub(super) fn heap_allocation(heap: &KernelLocalHeap) -> Result<(), HeapTestError> {
     /// 작은 `Box` 수. 64바이트 이하 클래스의 slab 여러 개를 채운다.
     const BOX_COUNT: usize = 512;
     /// 원소를 하나씩 추가할 `Vec<u64>`의 최종 길이(32KiB)

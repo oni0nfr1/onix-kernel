@@ -13,19 +13,23 @@ use x86_64::memory::{
 };
 
 /// Limine HHDM의 고정 오프셋으로 물리 주소와 가상 주소를 변환한다.
-pub(super) struct HhdmTranslation<'hhdm> {
-    hhdm: &'hhdm Hhdm,
+///
+/// 복제는 명시적으로 한다. 커널이 자체 직접 매핑으로 주소 공간을 바꿀 때 Limine HHDM 기준 변환기를 들고 있는
+/// 곳을 `.clone()`으로 찾을 수 있게 `Copy`는 구현하지 않는다.
+#[derive(Clone)]
+pub(super) struct HhdmTranslation {
+    hhdm: Hhdm,
     /// 가상 주소에서 얻은 물리 주소를 검증하는 데 쓴다.
     phys_limit: PhysAddrLimit,
 }
 
-impl<'hhdm> HhdmTranslation<'hhdm> {
-    pub(super) fn new(hhdm: &'hhdm Hhdm, phys_limit: PhysAddrLimit) -> Self {
+impl HhdmTranslation {
+    pub(super) fn new(hhdm: Hhdm, phys_limit: PhysAddrLimit) -> Self {
         Self { hhdm, phys_limit }
     }
 }
 
-impl PhysToVirt for HhdmTranslation<'_> {
+impl PhysToVirt for HhdmTranslation {
     type Phys = PhysAddr;
     type Virt = VirtAddr;
 
@@ -34,7 +38,7 @@ impl PhysToVirt for HhdmTranslation<'_> {
     }
 }
 
-impl VirtToPhys for HhdmTranslation<'_> {
+impl VirtToPhys for HhdmTranslation {
     type Phys = PhysAddr;
     type Virt = VirtAddr;
 
@@ -45,7 +49,7 @@ impl VirtToPhys for HhdmTranslation<'_> {
 
 /// HHDM 오프셋이 `S::SIZE`에 정렬되어 있지 않으면 변환 결과가 페이지 경계에 맞지 않으므로
 /// `None`을 반환한다.
-impl<S: PageSize> FrameToPage<S> for HhdmTranslation<'_> {
+impl<S: PageSize> FrameToPage<S> for HhdmTranslation {
     type Frame = PhysFrame<S>;
     type Page = VirtPage<S>;
     type FrameRange = PhysFrameRange<S>;
@@ -66,7 +70,7 @@ impl<S: PageSize> FrameToPage<S> for HhdmTranslation<'_> {
 }
 
 /// HHDM 오프셋이 `S::SIZE`에 정렬되어 있지 않거나 결과가 물리 주소 폭을 넘으면 `None`을 반환한다.
-impl<S: PageSize> PageToFrame<S> for HhdmTranslation<'_> {
+impl<S: PageSize> PageToFrame<S> for HhdmTranslation {
     type Frame = PhysFrame<S>;
     type Page = VirtPage<S>;
     type FrameRange = PhysFrameRange<S>;
@@ -82,10 +86,10 @@ impl<S: PageSize> PageToFrame<S> for HhdmTranslation<'_> {
     }
 }
 
-pub(super) fn init_frame_allocator<'map, 'hhdm>(
-    translation: &'map HhdmTranslation<'hhdm>,
+pub(super) fn init_frame_allocator(
+    translation: HhdmTranslation,
     phys_limit: PhysAddrLimit,
-) -> FrameAlloc<'map, HhdmTranslation<'hhdm>> {
+) -> FrameAlloc<HhdmTranslation> {
     assert_eq!(
         limine_memory::uses_minimum_paging_mode(),
         Some(true),
@@ -107,22 +111,18 @@ pub(super) fn init_frame_allocator<'map, 'hhdm>(
 }
 
 /// 커널의 직접 매핑(HHDM) 페이지 공급원
-pub(super) type KernelPages<'map, 'hhdm> =
-    DirectMapPages<FrameAlloc<'map, HhdmTranslation<'hhdm>>, HhdmTranslation<'hhdm>>;
+pub(super) type KernelPages = DirectMapPages<FrameAlloc<HhdmTranslation>, HhdmTranslation>;
 
 /// kmain 안에서 쓰는 지역 커널 힙
-pub(super) type KernelLocalHeap<'map, 'hhdm> = LocalHeap<Size4KiB, KernelPages<'map, 'hhdm>>;
+pub(super) type KernelLocalHeap = LocalHeap<Size4KiB, KernelPages>;
 
 /// 프레임 할당기를 넘겨받아 HHDM 위에 지역 커널 힙을 만든다.
 ///
-/// 프레임 할당기는 HHDM 변환기를 따로 빌리고 있으므로, 힙의 페이지 공급원에는 같은 HHDM으로 만든
-/// 새 변환기를 넘긴다.
-pub(super) fn init_local_heap<'map, 'hhdm>(
-    frame_allocator: FrameAlloc<'map, HhdmTranslation<'hhdm>>,
-    hhdm: &'hhdm Hhdm,
-    phys_limit: PhysAddrLimit,
-) -> KernelLocalHeap<'map, 'hhdm> {
-    let translation = HhdmTranslation::new(hhdm, phys_limit);
+/// `translation`은 프레임 할당기가 가진 것과 같은 HHDM 기준 변환기여야 한다.
+pub(super) fn init_local_heap(
+    frame_allocator: FrameAlloc<HhdmTranslation>,
+    translation: HhdmTranslation,
+) -> KernelLocalHeap {
 
     // SAFETY:
     // - frame_allocator는 Limine USABLE 영역만 관리하며(init_frame_allocator 참고), 돌려주는 프레임은 다른 곳이
